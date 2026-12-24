@@ -82,7 +82,7 @@ let server = null;
     capabilities: {},
     clientInfo: { name: 'token-size-test', version: '2' },
   });
-  assert.strictEqual(init.result.serverInfo.version, '2.1.0');
+  assert.strictEqual(init.result.serverInfo.version, require('../package.json').version);
   p.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
 
   const list = await rpc('tools/list', {});

@@ -2,24 +2,27 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-**One MCP server for the 19 [ArtCraft Crafting Apps](https://getartcraft.com/apps) — 5 tools instead of 978.**
+**One MCP server for the 20 [ArtCraft Crafting Apps](https://getartcraft.com/apps) — 5 tools instead of 734.**
 
 `artcraft-command-bridge` is an MCP server that drives the installed ArtCraft
 CLIs. It is a **bridge**, not an installer or updater: install and update the
 apps with the ArtCraft Launcher (or their standalone installers), then let this
 server expose them to your agent through five tools.
 
-Each Crafting App ships its own MCP server that turns every engine command into
-a separate tool. With all 19 apps installed that is **978 tools / 773.1 KB of
-schema ≈ 198k tokens** of permanently resident context, re-sent on *every*
-request. This bridge keeps the same command registries behind a directory and a
-dispatcher:
+Each Crafting App ships its own MCP server. Some expose one tool per engine
+command; others now ship small meta-tool sets (AniCraft 5 tools, LightCraft 16,
+SolidCraft 9). Across all 20 apps the default MCP servers still register
+**734 tools / 669.2 KB of schema ≈ 171k tokens** of permanently resident
+context, re-sent on *every* request. This bridge keeps the same engines behind
+a directory and a dispatcher:
 
 ```text
-978 tools · 773.1 KB · ~198,000 tokens   →   5 tools · 4.8 KB · ~1,200 tokens
+734 tools · 669.2 KB · ~171,000 tokens   →   5 tools · 4.8 KB · ~1,200 tokens
 ```
 
-Schema measured on 2026-11-12 with all 19 apps installed on Windows.
+Schema measured on 2026-12-24 with the 19 registry-backed apps installed on
+Windows plus StencilCraft 0.1.1 from its portable build. The 19 registry apps
+expose **11,460 command IDs**.
 
 ---
 
@@ -37,15 +40,21 @@ The Crafting Apps already share one model that is perfect for this:
 - `commands` — lists stable command IDs with their parameters
 - `run` / `batch` — executes those IDs
 
-Measured across the 19 apps on 2026-11-12, that is **9878 command IDs**. The 978
-tools the apps' own MCP servers expose are only a subset view of the same
-registry. So the tools do not need to be flattened into 978 separate entries —
-they need to be a **directory** and a **dispatcher**, which is what this is.
+Measured across the 19 registry-backed apps on 2026-12-24, that is **11,460
+command IDs**. StencilCraft has no `commands` listing — it takes documented
+engine commands through repeatable `--command` JSON flags — and the native MCP
+tool lists are only a subset view of the same engines. So the tools do not need
+to be flattened into 734 separate entries — they need to be a **directory** and
+a **dispatcher**, which is what this is.
 
-Only PdfCraft ships an on-demand mode of its own (`pdfcraft-cli mcp --compact`,
-which exposes a core set plus `tool_search`/`tool_call`); the other eighteen
-have no equivalent `--compact` mode, so there was no unified switch to simply
-turn on.
+A few native MCP servers have started to slim down: AniCraft defaults to 5
+meta-tools (`anicraft_commands`, `anicraft_run`, `anicraft_run_script`,
+`anicraft_document`, `anicraft_render`), LightCraft to 16, SolidCraft to 9.
+PdfCraft still defaults to 217 granular tools, with an opt-in
+`pdfcraft-cli mcp --compact` (17 tools). Those modes are per-app and have no
+common naming, discovery or execution shape, and the default totals above
+still hold for the suite. The bridge gives every app the same five tools and a
+single way to discover and run work.
 
 ## Quick start
 
@@ -103,7 +112,7 @@ package skills automatically.
 ### 3. Restart and verify
 
 Restart the client so the tools load. Then call `artcraft_apps`: it lists all
-19 app entries and `installed_count` reports how many are present on this
+20 app entries and `installed_count` reports how many are present on this
 machine.
 
 ## The 5 tools
@@ -134,7 +143,7 @@ The default path is optimized for context:
 - MCP text content is compact JSON. The duplicate `structuredContent` payload
   is off by default; set `ARTCRAFT_STRUCTURED=1` only when a client requires it.
 
-## The 19 apps
+## The 20 apps
 
 | App | Pick it for | `run` style | Registry |
 |---|---|---|---|
@@ -155,6 +164,7 @@ The default path is optimized for context:
 | **TextureCraft** (`texturecraft`) | 3D texture sets, painting, baking | `batch-json` | `commands` (text table) |
 | **MaterialCraft** (`materialcraft`) | Procedural PBR materials, node graphs | `batch-json` | `commands` (JSON) |
 | **PdfCraft** (`pdfcraft`) | PDF merge/split, forms, OCR, redact | `tool-script` | `tools` |
+| **StencilCraft** (`stencilcraft`) | Vinyl, stencil and laser cut prep — kerf, tiling, SVG/DXF/G-code | `command-flags` | `--help` (no `commands`) |
 | **MailCraft** (`mailcraft`) | Email, contacts, calendar, mailbox files | `cmd-inline-eq` | `commands --json` |
 | **Craft Anything** (`craft-anything`) | Understanding an unknown binary/app/site | `cli-only` | `commands` (JSON) |
 
@@ -173,6 +183,8 @@ script-jsonl    run <script.jsonl>                FilmCraft ({id, params})
 batch-json      batch <script.json>               TextureCraft, MaterialCraft
                                                    ({open, steps, save})
 tool-script     run --script steps.json           PdfCraft ({tool, args})
+command-flags   run --in <doc> --command <json>   StencilCraft ({command, params},
+                ... --export <out>                repeatable)
 cli-only        <tool> [args]                     Craft Anything (one subcommand
                                                    per tool, no run form)
 ```
@@ -186,6 +198,11 @@ Registry notes:
   `commands` already prints JSON.
 - DeckCraft/SoundCraft/TextureCraft print plain-text tables.
 - PdfCraft has no `commands`; the bridge normalizes its `tools` list.
+- StencilCraft has no `commands` either; `artcraft_commands` returns its
+  `--help` usage. Engine commands (`shape.add-rect`, `query.node-count`, …) are
+  passed as repeatable `--command '{"command":"<id>","params":{...}}'` objects
+  and `run` requires `--in` and `--export`. The command set is documented in
+  the upstream [docs/mcp.md](https://github.com/storytold/stencilcraft/blob/main/docs/mcp.md).
 - Craft Anything names the tool id `command`, the title `title` and the summary
   `summary`; the bridge maps them onto `id` / `label` / `description`.
 - MailCraft writes results to stdout only with `--print`; the bridge adds it.
@@ -198,7 +215,7 @@ whose **every tool is its own subcommand** (`core-target-open`,
 
 The bridge therefore treats it as `cli-only`:
 
-- `artcraft_commands` gives the directory of its 323 tools — id, title, summary
+- `artcraft_commands` gives the directory of its 334 tools — id, title, summary
   and toolset.
 - `artcraft_cli` runs one tool verbatim, e.g.
   `{"app":"craft-anything","args":["core-session-show","--format","json"]}`.
@@ -270,6 +287,18 @@ depends on the installed engines and the Clean room / Deep mode — ask
   "output": "D:/out/part.stl"
 }
 
+// prepare a stencil and export cut geometry (needs an input document first;
+// create one with artcraft_cli args:["make-starter","--out","D:/out/starter.stencilcraft"])
+{
+  "app": "stencilcraft",
+  "input": "D:/out/starter.stencilcraft",
+  "steps": [
+    { "id": "shape.add-rect", "params": { "x": 10, "y": 10, "width": 20, "height": 10 } },
+    { "id": "query.node-count", "params": {} }
+  ],
+  "output": "D:/out/cut.svg"
+}
+
 // Craft Anything: one tool, one subcommand
 {
   "app": "craft-anything",
@@ -302,8 +331,8 @@ A cache hit removes the CLI process from discovery, but it does not shrink the
 response: the token cost is the returned command list, not where it was read
 from. Use `filter` and `limit` to keep that list small.
 
-Registries have outgrown a small capture buffer — VectorCraft ships ~829 KB of
-JSON, PhotoCraft ~428 KB, SolidCraft ~397 KB. The bridge reads each registry in
+Registries have outgrown a small capture buffer — VectorCraft ships ~1.4 MB of
+JSON, SolidCraft ~1.0 MB, PhotoCraft ~468 KB. The bridge reads each registry in
 full, and a read that fails to parse is never cached, so a broken read cannot
 freeze an app at "no commands" until its binary changes.
 
@@ -311,7 +340,7 @@ freeze an app at "no commands" until its binary changes.
 
 The registry cache handles CLI changes automatically. The app **catalog** is
 loaded when the bridge starts, so restart the MCP client after adding or
-removing an app. Then call `artcraft_apps`: it lists all 19 entries and
+removing an app. Then call `artcraft_apps`: it lists all 20 entries and
 `installed_count` reports how many are present. If an old list persists, check
 which `server.js` the client launches — the process command line should point
 at this checkout, not an old copy.
@@ -338,22 +367,33 @@ fails as a whole because one app is missing.
 
 ## Scope and limitations
 
-- **19 Crafting Apps.** Eighteen are driven by the `commands` + `run`/`batch`
-  model. Craft Anything is command-driven too, but every tool is its own
-  subcommand, so it is exposed as a directory plus the escape hatch rather than
-  through `artcraft_run`.
+- **20 Crafting Apps.** Eighteen are driven by the `commands` + `run`/`batch`
+  model. StencilCraft uses `run` too, but takes an input document plus
+  repeatable `--command` JSON flags and has no `commands` registry. Craft
+  Anything is command-driven too, but every tool is its own subcommand, so it
+  is exposed as a directory plus the escape hatch rather than through
+  `artcraft_run`.
 - **The bridge does not install, update, or launch GUI apps.** Use the ArtCraft
   Launcher or the apps' installers for that.
-- **MailCraft and SolidCraft are not on the public app list yet.** They are
-  installed by the Launcher on some machines and are wrapped here so the bridge
-  can drive them; on a machine without them they are simply reported as missing.
+- **MailCraft and SolidCraft are community apps.** They ship in the signed
+  ArtCraft Launcher catalog (by UCSLabs and tangency-labs) but are not on the
+  public getartcraft.com lineup; they are wrapped here so the bridge can drive
+  them, and on a machine without them they are simply reported as missing. The
+  catalog also lists LoopCraft, BoxCraft and NoteCraft as nightly-only builds
+  without a stable release, so the bridge does not wrap them.
 - **`input`/`output` support varies:**
   - both: PhotoCraft, VectorCraft, SoundCraft, FilmCraft, FigCraft, EffectCraft,
-    TextureCraft, MaterialCraft, AniCraft, MailCraft, SolidCraft
+    TextureCraft, MaterialCraft, AniCraft, MailCraft, SolidCraft, StencilCraft
   - run/file output: DesignCraft, GridCraft, DeckCraft, WordCraft, CADCraft
   - image output: PdfCraft (`--out` for render/image tools)
   - requires CLI-specific import/export flow: LightCraft
   - Craft Anything: no run form — use `artcraft_cli`
+- **StencilCraft** requires `input` (a `.stencilcraft` document, or a Silhouette
+  `.studio`/`.studio3` file) and `output` (`.svg`, `.svgz`, `.dxf`, `.gcode`,
+  `.pdf`, `.png` or `.jpg`). Create a blank document first with `artcraft_cli`
+  and `args:["make-starter","--out","FILE"]`. There is no `commands` registry;
+  read engine commands from `artcraft_help` / the upstream docs and pass them
+  as step IDs.
 - **TextureCraft / MaterialCraft** use a batch JSON script. `output` saves the
   native project (`.tcraft` / `.sbs`); export PNG/EXR maps with
   `artcraft_cli export`.

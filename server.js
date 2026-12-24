@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * artcraft-command-bridge — one MCP server for the 19 ArtCraft Crafting Apps.
+ * artcraft-command-bridge — one MCP server for the 20 ArtCraft Crafting Apps.
  *
- * Each Crafting App ships its own MCP server that exposes every engine
- * command as a separate tool (978 tools / 773.1 KB of schema in total). MCP
- * clients register a server's tools in full, and that schema is re-sent on
- * every request — so connecting the 19 apps directly costs ~198k tokens of
- * permanently resident context.
+ * Each Crafting App ships its own MCP server. Some expose one tool per engine
+ * command; several now ship compact meta-tool sets. Across all 20 apps the
+ * native MCP servers still register 734 tools / 669.2 KB of schema in total.
+ * MCP clients register a server's tools in full, and that schema is re-sent
+ * on every request — so connecting the 20 apps directly costs ~171k tokens of
+ * permanently resident context. This bridge cuts that to 5 tools / 4.8 KB.
  *
  * This bridge talks to the apps' CLIs instead of their MCP servers and
  * exposes 5 tools. The apps already share one model (`commands` lists stable
@@ -21,7 +22,7 @@ const fs = require('fs');
 
 const { APPS, cleanupGeneratedFiles } = require('./lib/apps');
 const { version: SERVER_VERSION } = require('./package.json');
-const { resolveCli, explain } = require('./lib/resolve');
+const { resolveCli, explain, envKey } = require('./lib/resolve');
 const { execFile, DEFAULT_CAPTURE_CHARS } = require('./lib/exec');
 const { getRegistry } = require('./lib/registry');
 const {
@@ -179,7 +180,7 @@ function cliFor(app) {
     if (!found) {
       process.stderr.write(
         `[artcraft-command-bridge] ${app.label} CLI not found. Set ` +
-        `ARTCRAFT_${app.cliName.replace(/-/g, '_').toUpperCase()}_CLI or ARTCRAFT_HOME.\n`
+        `${envKey(app)} or ARTCRAFT_HOME.\n`
       );
     }
   }
@@ -241,7 +242,7 @@ function requireApp(id) {
   if (!cli) {
     throw new Error(
       `${app.label} CLI not found. Install ${app.label} or set ` +
-      `ARTCRAFT_${app.cliName.replace(/-/g, '_').toUpperCase()}_CLI. Probed: ${explain(app).slice(0, 6).join(' | ')}`
+      `${envKey(app)}. Probed: ${explain(app).slice(0, 6).join(' | ')}`
     );
   }
   return { key: app.id, app, cli };

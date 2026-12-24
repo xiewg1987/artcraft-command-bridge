@@ -142,6 +142,28 @@ const SPECS = [
       console.log('texturecraft  OK input + native output');
     }
 
+    if (installed.has('stencilcraft')) {
+      const starter = path.join(root, 'stencilcraft-starter.stencilcraft');
+      const exported = path.join(root, 'stencilcraft-cut.svg');
+      const starterResult = await call(rpc, 'artcraft_cli', {
+        app: 'stencilcraft', args: ['make-starter', '--out', starter],
+      });
+      assert.strictEqual(starterResult.exit_code, 0, starterResult.stderr || 'StencilCraft starter failed');
+      assert(fs.existsSync(starter), 'StencilCraft make-starter did not create a document');
+      const result = await call(rpc, 'artcraft_run', {
+        app: 'stencilcraft',
+        input: starter,
+        steps: [
+          { id: 'shape.add-rect', params: { x: 10, y: 10, width: 20, height: 10 } },
+          { id: 'query.node-count', params: {} },
+        ],
+        output: exported,
+      });
+      assert.strictEqual(result.exit_code, 0, `StencilCraft run failed: ${result.stderr || ''}`);
+      assert(fs.existsSync(exported) && fs.statSync(exported).size > 0, 'StencilCraft did not export SVG');
+      console.log('stencilcraft  OK starter + run + SVG export');
+    }
+
     if (installed.has('craft-anything')) {
       // Craft Anything has no run form: the bridge must refuse artcraft_run
       // and point at the escape hatch instead.

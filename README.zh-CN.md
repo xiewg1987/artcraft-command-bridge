@@ -2,17 +2,17 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-**一个 MCP 服务器管住 19 个 [ArtCraft Crafting Apps](https://getartcraft.com/apps) —— 5 个工具顶替 978 个。**
+**一个 MCP 服务器管住 20 个 [ArtCraft Crafting Apps](https://getartcraft.com/apps) —— 5 个工具顶替 734 个。**
 
 `artcraft-command-bridge` 是一个驱动本机 ArtCraft CLI 的 MCP 服务器。它是**桥接器**，不是安装器或更新器：用 ArtCraft Launcher（或各 App 的独立安装包）安装和更新 App，然后让这个服务器通过 5 个工具把它们交给你的 agent。
 
-每个 Crafting App 都自带 MCP 服务器，把每条引擎命令摊成独立工具。19 个全装 = **978 个工具 / 773.1 KB schema ≈ 19.8 万 token** 常驻上下文，而且每轮请求都要重发一遍。这个桥接器把同一份命令注册表收进一个**目录**和一个**分发器**：
+每个 Crafting App 都自带 MCP 服务器。有的仍把每条引擎命令摊成独立工具，有的已经改成小型元工具集（AniCraft 5 个、LightCraft 16 个、SolidCraft 9 个）。20 个 App 的默认 MCP 服务器合计仍注册 **734 个工具 / 669.2 KB schema ≈ 17.1 万 token** 的常驻上下文，而且每轮请求都要重发一遍。这个桥接器把同一批引擎收进一个**目录**和一个**分发器**：
 
 ```text
-978 工具 · 773.1 KB · ~198,000 token   →   5 工具 · 4.8 KB · ~1,200 token
+734 工具 · 669.2 KB · ~171,000 token   →   5 工具 · 4.8 KB · ~1,200 token
 ```
 
-2026-11-12 在 Windows 上装齐 19 个 App 后实测。
+2026-12-24 在 Windows 上实测：19 个带注册表的 App 已安装，再加上 StencilCraft 0.1.1 的便携版构建。19 个带注册表的 App 共暴露 **11,460 条命令 ID**。
 
 ---
 
@@ -25,9 +25,9 @@ Crafting Apps 本身已经有一套非常适合做这件事的模型：
 - `commands` —— 列出稳定命令 ID 及其参数
 - `run` / `batch` —— 按 ID 执行
 
-19 个 App 在 2026-11-12 实测共 **9878 条命令 ID**。而原厂 MCP 暴露的 978 个工具，只是同一份注册表的一个子集视图。所以这些工具不需要被摊平成 978 条并列项 —— 它们需要的是一份**目录**和一个**分发器**，这就是这个桥接器。
+19 个带注册表的 App 在 2026-12-24 实测共 **11,460 条命令 ID**。StencilCraft 没有 `commands` 列表 —— 它通过可重复的 `--command` JSON 参数接收引擎命令；原厂 MCP 暴露的 734 个工具也只是同一批引擎的一个子集视图。所以这些工具不需要被摊平成 734 条并列项 —— 它们需要的是一份**目录**和一个**分发器**，这就是这个桥接器。
 
-只有 PdfCraft 自带一个接近按需的模式（`pdfcraft-cli mcp --compact`，只暴露核心工具 + `tool_search`/`tool_call`）；另外 18 个没有等价的 `--compact` 模式，所以没有统一开关可开。
+部分原厂 MCP 已经开始精简：AniCraft 默认只暴露 5 个元工具（`anicraft_commands`、`anicraft_run`、`anicraft_run_script`、`anicraft_document`、`anicraft_render`），LightCraft 16 个，SolidCraft 9 个。PdfCraft 默认仍是 217 个细粒度工具，同时提供可选的 `pdfcraft-cli mcp --compact`（17 个工具）。但这些模式各自为政，命名、发现和执行方式都不统一，上面按默认服务器统计的总量仍然成立。桥接器给每个 App 同一套 5 个工具和同一种发现/执行方式。
 
 ## 快速开始
 
@@ -80,7 +80,7 @@ skill，请把该目录复制或链接到客户端配置的 skills 目录。
 
 ### 3. 重启并确认
 
-重启客户端让工具加载。然后调用 `artcraft_apps`：它会列出全部 19 个 App，`installed_count` 表示本机实际安装了几个。
+重启客户端让工具加载。然后调用 `artcraft_apps`：它会列出全部 20 个 App，`installed_count` 表示本机实际安装了几个。
 
 ## 5 个工具
 
@@ -102,7 +102,7 @@ skill，请把该目录复制或链接到客户端配置的 skills 目录。
 - 图片预览**默认关闭**。需要视觉验收时显式传 `preview:"auto"` 或 `"image"`；最多 1 张，最长边超过 1,024px 或文件超过 4MB 时只返回警告。
 - MCP 文本内容是紧凑 JSON；重复的 `structuredContent` 默认关闭。只有客户端确实依赖它时才设置 `ARTCRAFT_STRUCTURED=1`。
 
-## 19 个 App
+## 20 个 App
 
 | App | 适合做什么 | `run` 风格 | 注册表 |
 |---|---|---|---|
@@ -123,6 +123,7 @@ skill，请把该目录复制或链接到客户端配置的 skills 目录。
 | **TextureCraft** (`texturecraft`) | 3D 贴图集、绘制、烘焙 | `batch-json` | `commands`（文本表） |
 | **MaterialCraft** (`materialcraft`) | 程序化 PBR 材质、节点图 | `batch-json` | `commands`（JSON） |
 | **PdfCraft** (`pdfcraft`) | PDF 合并/拆分、表单、OCR、脱敏 | `tool-script` | `tools` |
+| **StencilCraft** (`stencilcraft`) | 刻字膜、模板、激光切割准备 —— kerf、拼版、SVG/DXF/G-code | `command-flags` | `--help`（无 `commands`） |
 | **MailCraft** (`mailcraft`) | 邮件、联系人、日历、邮箱文件 | `cmd-inline-eq` | `commands --json` |
 | **Craft Anything** (`craft-anything`) | 逆向理解陌生的二进制/App/网站 | `cli-only` | `commands`（JSON） |
 
@@ -141,6 +142,8 @@ script-jsonl    run <script.jsonl>                FilmCraft（{id, params}）
 batch-json      batch <script.json>               TextureCraft, MaterialCraft
                                                    ({open, steps, save})
 tool-script     run --script steps.json           PdfCraft（{tool, args}）
+command-flags   run --in <doc> --command <json>   StencilCraft（{command, params}，
+                ... --export <out>                可重复）
 cli-only        <tool> [args]                     Craft Anything（一个工具一个
                                                    子命令，没有 run 形态）
 ```
@@ -152,6 +155,7 @@ cli-only        <tool> [args]                     Craft Anything（一个工具�
 - AniCraft 把 `--json` 当成需要取值的开关会直接报错；它的纯 `commands` 本来就输出 JSON。
 - DeckCraft/SoundCraft/TextureCraft 输出纯文本表。
 - PdfCraft 没有 `commands`；桥接器把它的 `tools` 列表归一化成同样的形状。
+- StencilCraft 也没有 `commands`；`artcraft_commands` 返回它的 `--help` 用法。引擎命令（`shape.add-rect`、`query.node-count`……）通过可重复的 `--command '{"command":"<id>","params":{...}}'` 传入，`run` 必须带 `--in` 和 `--export`。命令集见上游 [docs/mcp.md](https://github.com/storytold/stencilcraft/blob/main/docs/mcp.md)。
 - Craft Anything 把工具 ID 叫 `command`、标题叫 `title`、摘要叫 `summary`；桥接器映射成 `id` / `label` / `description`。
 - MailCraft 只有加 `--print` 才往 stdout 写结果；桥接器会自动带上。
 
@@ -161,7 +165,7 @@ Craft Anything 不是 `commands` + `run` 引擎，而是一个 agent 前端：**
 
 所以桥接器把它当作 `cli-only`：
 
-- `artcraft_commands` 给出它 323 个工具的目录 —— ID、标题、摘要、所属 toolset。
+- `artcraft_commands` 给出它 334 个工具的目录 —— ID、标题、摘要、所属 toolset。
 - `artcraft_cli` 原样执行单个工具，例如
   `{"app":"craft-anything","args":["core-session-show","--format","json"]}`。
 - `artcraft_run` 会拒绝它，并指向逃生舱。
@@ -229,6 +233,18 @@ Craft Anything 不是 `commands` + `run` 引擎，而是一个 agent 前端：**
   "output": "D:/out/part.stl"
 }
 
+// 准备一个模板并导出切割几何（必须先有输入文档；
+// 用 artcraft_cli args:["make-starter","--out","D:/out/starter.stencilcraft"] 生成）
+{
+  "app": "stencilcraft",
+  "input": "D:/out/starter.stencilcraft",
+  "steps": [
+    { "id": "shape.add-rect", "params": { "x": 10, "y": 10, "width": 20, "height": 10 } },
+    { "id": "query.node-count", "params": {} }
+  ],
+  "output": "D:/out/cut.svg"
+}
+
 // Craft Anything：一个工具一个子命令
 {
   "app": "craft-anything",
@@ -252,11 +268,11 @@ node tools/sync-registry.js --clear    # 清空缓存
 
 缓存命中省掉的是 CLI 进程，不会缩小返回内容：token 消耗取决于返回的命令列表，而不是它从哪里读出来。用 `filter` 和 `limit` 控制列表大小。
 
-注册表已经涨过小缓冲：VectorCraft 的 JSON 约 829 KB，PhotoCraft 约 428 KB，SolidCraft 约 397 KB。桥接器会**完整读取**每一份注册表；解析失败的读数**不会进缓存**，所以一次坏读不会把某个 App 冻在“没有命令”状态直到它的二进制发生变化。
+注册表已经涨过小缓冲：VectorCraft 的 JSON 约 1.4 MB，SolidCraft 约 1.0 MB，PhotoCraft 约 468 KB。桥接器会**完整读取**每一份注册表；解析失败的读数**不会进缓存**，所以一次坏读不会把某个 App 冻在“没有命令”状态直到它的二进制发生变化。
 
 ### 安装或更新 App 之后
 
-注册表缓存会自动处理 CLI 的变化。但 App **目录**是在桥接器启动时加载的，所以新增或移除 App 后要重启 MCP 客户端。然后调用 `artcraft_apps`：它会列出全部 19 个条目，`installed_count` 表示本机实际安装了几个。如果仍看到旧列表，检查客户端启动的是哪个 `server.js` —— 进程命令行应该指向当前这份 checkout，而不是旧副本。
+注册表缓存会自动处理 CLI 的变化。但 App **目录**是在桥接器启动时加载的，所以新增或移除 App 后要重启 MCP 客户端。然后调用 `artcraft_apps`：它会列出全部 20 个条目，`installed_count` 表示本机实际安装了几个。如果仍看到旧列表，检查客户端启动的是哪个 `server.js` —— 进程命令行应该指向当前这份 checkout，而不是旧副本。
 
 ## 怎么找到 CLI
 
@@ -279,22 +295,23 @@ Windows 上有两个 App 不用标准的 `<App>Craft` 目录：AniCraft 装在
 
 ## 范围与限制
 
-- **19 个 Crafting App。** 其中 18 个由 `commands` + `run`/`batch` 驱动。Craft Anything 同样是命令驱动，但每个工具都是自己的子命令，所以它以「目录 + 逃生舱」的形式暴露，不走 `artcraft_run`。
+- **20 个 Crafting App。** 其中 18 个由 `commands` + `run`/`batch` 驱动。StencilCraft 也用 `run`，但必须带输入文档和可重复的 `--command` JSON 参数，没有 `commands` 注册表。Craft Anything 同样是命令驱动，但每个工具都是自己的子命令，所以它以「目录 + 逃生舱」的形式暴露，不走 `artcraft_run`。
 - **桥接器不安装、不更新、不启动 GUI App。** 这些交给 ArtCraft Launcher 或各 App 的安装包。
-- **MailCraft 和 SolidCraft 还没进入公开 App 列表。** 部分机器上由 Launcher 装上，这里照样接了，桥接器能驱动它们；没装的机器上它们只是显示为缺失。
+- **MailCraft 和 SolidCraft 是社区 App。** 它们出现在已签名的 ArtCraft Launcher 目录里（分别由 UCSLabs、tangency-labs 维护），但不在 getartcraft.com 公开阵容里；这里照样接了，桥接器能驱动它们；没装的机器上它们只是显示为缺失。目录里还有 LoopCraft、BoxCraft、NoteCraft，都是没有稳定版的 nightly 构建，所以桥接器暂未接入。
 - **`input`/`output` 支持情况不同：**
-  - 两者都支持：PhotoCraft、VectorCraft、SoundCraft、FilmCraft、FigCraft、EffectCraft、TextureCraft、MaterialCraft、AniCraft、MailCraft、SolidCraft
+  - 两者都支持：PhotoCraft、VectorCraft、SoundCraft、FilmCraft、FigCraft、EffectCraft、TextureCraft、MaterialCraft、AniCraft、MailCraft、SolidCraft、StencilCraft
   - 运行/文件输出：DesignCraft、GridCraft、DeckCraft、WordCraft、CADCraft
   - 图片输出：PdfCraft（render/图片类工具使用 `--out`）
   - 需走各自导入/导出流程：LightCraft
   - Craft Anything：没有 run 形态 —— 走 `artcraft_cli`
+- **StencilCraft** 必须提供 `input`（`.stencilcraft` 文档，或 Silhouette `.studio`/`.studio3`）和 `output`（`.svg`、`.svgz`、`.dxf`、`.gcode`、`.pdf`、`.png` 或 `.jpg`）。先用 `artcraft_cli` 加 `args:["make-starter","--out","FILE"]` 生成空白文档。它没有 `commands` 注册表；引擎命令从 `artcraft_help` / 上游文档查，作为 step ID 传入。
 - **TextureCraft / MaterialCraft** 使用 batch JSON 脚本。`output` 保存原生工程（`.tcraft` / `.sbs`）；PNG/EXR 贴图导出走 `artcraft_cli export`。
 - **AniCraft** 的文档参数在前（`run <file|--sample> <script.json>`）。不给 `input` 就跑在示例动画上；脚本条目是 `{cmd, params}`。
 - **SolidCraft** 的 `output` 以 `.sc` 结尾时保存原生设计（`.sc`），其他扩展名导出网格（STL/OBJ/3MF）。
 
 ## 和现有方案的差别
 
-- **[eznix86/mcp-gateway](https://github.com/eznix86/mcp-gateway)**（MIT）—— 思路一样的通用网关，但它聚合的是 **MCP 服务器层**，那 19 个 Crafting App 服务器还是得作为上游进程常驻，而且它的 `search` 是文本相似度，不是注册表精确查。
+- **[eznix86/mcp-gateway](https://github.com/eznix86/mcp-gateway)**（MIT）—— 思路一样的通用网关，但它聚合的是 **MCP 服务器层**，那 20 个 Crafting App 服务器还是得作为上游进程常驻，而且它的 `search` 是文本相似度，不是注册表精确查。
 - **[ai-2070/claude-storytold-skills](https://github.com/ai-2070/claude-storytold-skills)**（MIT）—— Claude Code 插件，每个 App 一个 skill，用 grep 查生成的命令目录。同一目标，不同层次：它照样用 `claude mcp add` 把每个 App 的 MCP server 注册进去，schema 依然常驻。
 - **[smyrgeorge/artcraft-toolbox](https://github.com/smyrgeorge/artcraft-toolbox)**（Apache-2.0）—— 套件**管理器**（安装、校验、更新、启动）。两者互补：toolbox 负责把 App 弄到机器上，这个桥接器负责让它们好用。
 

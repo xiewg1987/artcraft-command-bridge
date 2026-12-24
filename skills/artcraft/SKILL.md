@@ -1,6 +1,6 @@
 ---
 name: artcraft
-description: Route deterministic creative-file work to the correct ArtCraft app and drive it through artcraft-command-bridge. Use for photo/RAW, vector/UI/print, spreadsheets, documents/slides, audio/video/motion, 2D animation, CAD, 3D solids, 2D/3D textures/materials, mail and PDFs.
+description: Route deterministic creative-file work to the correct ArtCraft app and drive it through artcraft-command-bridge. Use for photo/RAW, vector/UI/print, spreadsheets, documents/slides, audio/video/motion, 2D animation, CAD, 3D solids, 2D/3D textures/materials, vinyl/stencil/laser cut prep, mail and PDFs.
 ---
 
 # ArtCraft: choose an app, discover, run, verify
@@ -35,6 +35,7 @@ Call `artcraft_apps` without arguments. Its compact result contains `installed`,
 | `effectcraft` | motion graphics, keyframes, titles | live-action editing |
 | `anicraft` | 2D vector animation, tweens, timelines, GIF | motion-graphics comps; live action |
 | `cadcraft` | CAD drawings, dimensions, DXF/DWG | illustration; 3D solids |
+| `stencilcraft` | vinyl/stencil/laser cut prep, kerf, tiling, SVG/DXF/G-code | 3D solids; general vector illustration |
 | `solidcraft` | 3D solids, STEP drawings, STL/OBJ export | 2D drafting; texture painting |
 | `texturecraft` | painting/baking maps on a mesh | reusable procedural material graphs |
 | `materialcraft` | procedural PBR graphs and material packages | painting a specific mesh |
@@ -42,7 +43,7 @@ Call `artcraft_apps` without arguments. Its compact result contains `installed`,
 | `mailcraft` | email, contacts, calendar, mailbox files | authoring a document |
 | `craft-anything` | understanding an unknown binary/app/site; rebuilds | any file the other apps own |
 
-Ambiguities: screen → `figcraft`; printed page → `designcraft`; slide → `deckcraft`; still image → `photocraft`; editable path art → `vectorcraft`; RAW → `lightcraft`; 2D animation → `anicraft`; motion graphics → `effectcraft`; 2D drafting → `cadcraft`; 3D solids → `solidcraft`; PDF as input → `pdfcraft`; PDF merely as an export → use the source app; mail → `mailcraft`; reverse engineering a foreign binary → `craft-anything`.
+Ambiguities: screen → `figcraft`; printed page → `designcraft`; slide → `deckcraft`; still image → `photocraft`; editable path art → `vectorcraft`; RAW → `lightcraft`; 2D animation → `anicraft`; motion graphics → `effectcraft`; 2D drafting → `cadcraft`; cut/engrave output for vinyl, stencils or laser cutters → `stencilcraft`; 3D solids → `solidcraft`; PDF as input → `pdfcraft`; PDF merely as an export → use the source app; mail → `mailcraft`; reverse engineering a foreign binary → `craft-anything`.
 
 ## 3. Discover commands
 
@@ -60,6 +61,7 @@ Ambiguities: screen → `figcraft`; printed page → `designcraft`; slide → `d
 - Use `refresh:true` only after an app update. Use `cache_info:true` only for diagnostics.
 - PdfCraft parameter strings are JSON Schemas. Its tools are stateful: keep `doc_open` and later steps in one `artcraft_run` call.
 - Craft Anything has no `params` in its registry — every tool is its own subcommand. Read a tool's options with `artcraft_help` and `args:["<tool-id>","--help"]`.
+- StencilCraft has no `commands` registry: `artcraft_commands` returns its `--help` usage. Engine commands (`shape.add-rect`, `query.node-count`, …) are documented in the upstream repo's `docs/mcp.md`; do not guess them. Its `run` also accepts document-level flags (`--apply-kerf`, `--tile-sheet`, G-code power/passes) only through `artcraft_cli`, or export formats like `.gcode`/`.dxf` via `output`.
 
 ## 4. Execute
 
@@ -83,8 +85,9 @@ Ambiguities: screen → `figcraft`; printed page → `designcraft`; slide → `d
 
 Common support:
 
-- Full generic file input/output: PhotoCraft, VectorCraft, SoundCraft, FilmCraft, FigCraft, EffectCraft, TextureCraft, MaterialCraft, AniCraft, MailCraft, SolidCraft.
+- Full generic file input/output: PhotoCraft, VectorCraft, SoundCraft, FilmCraft, FigCraft, EffectCraft, TextureCraft, MaterialCraft, AniCraft, MailCraft, SolidCraft, StencilCraft.
 - File export through `output`: DesignCraft, GridCraft, DeckCraft, WordCraft, CADCraft.
+- StencilCraft requires both `input` (a `.stencilcraft` document, or Silhouette `.studio`/`.studio3`) and `output` (`.svg`, `.svgz`, `.dxf`, `.gcode`, `.pdf`, `.png`, `.jpg`). Create a blank document with `artcraft_cli` `args:["make-starter","--out","FILE"]`; for kerf/tile/G-code settings use `artcraft_cli` with the corresponding `run` flags.
 - SoundCraft `.scraft` saves a session; audio extensions use bounce.
 - TextureCraft/MaterialCraft `output` saves the native project. Export PNG/EXR maps with `artcraft_cli export`.
 - LightCraft uses CLI-specific `--import`, `--library`, `--script`, render or export paths through `artcraft_cli`.

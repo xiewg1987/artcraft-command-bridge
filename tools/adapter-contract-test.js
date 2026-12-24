@@ -13,6 +13,7 @@ const {
   tempFilesOf,
   cleanupGeneratedFiles,
 } = require('../lib/apps');
+const { envKey, candidatePaths } = require('../lib/resolve');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'artcraft-adapter-test-'));
 const input = path.join(root, 'input.native');
@@ -29,6 +30,18 @@ function hasPair(argv, flag, value) {
 }
 
 (async () => {
+  // ARTCRAFT_<APP>_CLI is the documented per-app override.
+  const photo = APP_BY_ID.get('photocraft');
+  assert.strictEqual(envKey(photo), 'ARTCRAFT_PHOTOCRAFT_CLI');
+  const oldOverride = process.env.ARTCRAFT_PHOTOCRAFT_CLI;
+  process.env.ARTCRAFT_PHOTOCRAFT_CLI = input;
+  try {
+    assert.strictEqual(candidatePaths(photo)[0], input, 'env override is probed first');
+  } finally {
+    if (oldOverride === undefined) delete process.env.ARTCRAFT_PHOTOCRAFT_CLI;
+    else process.env.ARTCRAFT_PHOTOCRAFT_CLI = oldOverride;
+  }
+
   const design = build('designcraft');
   assert(hasPair(design, '--in', input));
   assert(hasPair(design, '--export', output));
@@ -121,6 +134,28 @@ function hasPair(argv, flag, value) {
     steps, output: path.join(root, 'part.sc'),
   });
   assert(hasPair(solidNative, '--save', path.join(root, 'part.sc')));
+
+  // StencilCraft takes repeatable --command JSON objects and requires an input
+  // document plus an output export path.
+  const stencil = build('stencilcraft');
+  assert.deepStrictEqual(stencil.slice(0, 3), ['run', '--in', input]);
+  assert(hasPair(stencil, '--export', output));
+  const stencilCmdIndex = stencil.indexOf('--command');
+  assert(stencilCmdIndex >= 0, 'StencilCraft passes each step as a --command JSON object');
+  assert.deepStrictEqual(
+    JSON.parse(stencil[stencilCmdIndex + 1]),
+    { command: 'probe.command', params: { value: 1 } }
+  );
+  assert.throws(
+    () => APP_BY_ID.get('stencilcraft').build({ steps, output }),
+    /input document/,
+    'StencilCraft requires an input document'
+  );
+  assert.throws(
+    () => APP_BY_ID.get('stencilcraft').build({ steps, input }),
+    /output export/,
+    'StencilCraft requires an output export path'
+  );
 
   // Craft Anything has no run form: every tool is its own subcommand.
   assert.throws(
